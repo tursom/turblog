@@ -1,4 +1,6 @@
 ---
+import NavIcon from '@/components/NavIcon.astro';
+import ThemeToggle from '@/components/ThemeToggle.astro';
 import { navigationLinks } from '@/lib/navigation';
 
 const currentPath = Astro.url.pathname.replace(/^\/_owner(?=\/|$)/, '') || '/';
@@ -24,9 +26,10 @@ const currentPath = Astro.url.pathname.replace(/^\/_owner(?=\/|$)/, '') || '/';
             href={link.href}
             aria-current={active ? 'page' : undefined}
             aria-label={link.label}
+            title={link.label}
           >
             <span class="nav-icon" aria-hidden="true">
-              {link.icon}
+              <NavIcon name={link.icon} />
             </span>
             <span class="sidebar-label">{link.label}</span>
           </a>
@@ -36,12 +39,16 @@ const currentPath = Astro.url.pathname.replace(/^\/_owner(?=\/|$)/, '') || '/';
   </nav>
 
   <div class="sidebar-footer">
-    <a class="nav-link" href="/_access/?return_to=/" aria-label="输入密钥">
-      <span class="nav-icon" aria-hidden="true">↪</span>
+    <a class="nav-link" href="/_access/?return_to=/" aria-label="输入密钥" title="输入密钥">
+      <span class="nav-icon" aria-hidden="true">
+        <NavIcon name="key" />
+      </span>
       <span class="sidebar-label">输入密钥</span>
     </a>
-    <a class="nav-link" href="/rss.xml" aria-label="RSS 订阅">
-      <span class="nav-icon" aria-hidden="true">↗</span>
+    <a class="nav-link" href="/rss.xml" aria-label="RSS 订阅" title="RSS 订阅">
+      <span class="nav-icon" aria-hidden="true">
+        <NavIcon name="rss" />
+      </span>
       <span class="sidebar-label">RSS 订阅</span>
     </a>
     <a
@@ -50,18 +57,25 @@ const currentPath = Astro.url.pathname.replace(/^\/_owner(?=\/|$)/, '') || '/';
       rel="noreferrer"
       target="_blank"
       aria-label="GitHub"
+      title="GitHub"
     >
-      <span class="nav-icon" aria-hidden="true">GH</span>
+      <span class="nav-icon" aria-hidden="true">
+        <NavIcon name="github" />
+      </span>
       <span class="sidebar-label">GitHub</span>
     </a>
+    <ThemeToggle variant="sidebar" />
     <button
       class="sidebar-collapse"
       type="button"
       data-sidebar-toggle
       aria-expanded="true"
       aria-label="收起导航"
+      title="收起导航"
     >
-      <span class="nav-icon" aria-hidden="true">‹</span>
+      <span class="nav-icon" aria-hidden="true">
+        <NavIcon name="collapse" class="collapse-chevron" />
+      </span>
       <span class="sidebar-label">收起导航</span>
     </button>
   </div>

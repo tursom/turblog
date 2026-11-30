@@ -85,7 +85,6 @@ const apiBasePath = (import.meta.env.PUBLIC_API_BASE_PATH || '/api/v1').replace(
         </footer>
       </div>
     </div>
-    <div class="desktop-theme"><ThemeToggle /></div>
     <aside
       id="footnote-preview"
       class="footnote-preview"
@@ -137,11 +136,11 @@ const apiBasePath = (import.meta.env.PUBLIC_API_BASE_PATH || '/api/v1').replace(
         /** @param {boolean} collapsed */
         const setSidebar = (collapsed: boolean) => {
           root.dataset.sidebar = collapsed ? 'collapsed' : 'expanded';
+          const label = collapsed ? '展开导航' : '收起导航';
           document.querySelectorAll('[data-sidebar-toggle]').forEach((button) => {
             button.setAttribute('aria-expanded', String(!collapsed));
-            button.setAttribute('aria-label', collapsed ? '展开导航' : '收起导航');
-            const icon = button.querySelector('.nav-icon');
-            if (icon) icon.textContent = collapsed ? '›' : '‹';
+            button.setAttribute('aria-label', label);
+            button.setAttribute('title', label);
           });
           try {
             localStorage.setItem('tursom-sidebar', collapsed ? 'collapsed' : 'expanded');
@@ -228,6 +227,42 @@ const apiBasePath = (import.meta.env.PUBLIC_API_BASE_PATH || '/api/v1').replace(
               return mermaid.run({ nodes: Array.from(mermaidNodes) });
             })
             .catch(() => {});
+        }
+        const tocLinks = Array.from(
+          document.querySelectorAll<HTMLAnchorElement>(
+            '.article-aside .table-of-contents a[href^="#"]',
+          ),
+        );
+        if (tocLinks.length > 0 && 'IntersectionObserver' in window) {
+          const headings = tocLinks
+            .map((link) => {
+              const id = decodeURIComponent(link.getAttribute('href')?.slice(1) || '');
+              return id ? document.getElementById(id) : null;
+            })
+            .filter((el): el is HTMLElement => el !== null);
+          const setActiveToc = (activeId: string) => {
+            tocLinks.forEach((link) => {
+              const linkId = decodeURIComponent(link.getAttribute('href')?.slice(1) || '');
+              link.classList.toggle('active', linkId === activeId);
+            });
+          };
+          if (headings.length > 0) {
+            let activeId = headings[0].id;
+            setActiveToc(activeId);
+            const observer = new IntersectionObserver(
+              (entries) => {
+                const visible = entries
+                  .filter((entry) => entry.isIntersecting)
+                  .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+                if (visible.length > 0) {
+                  activeId = visible[0].target.id;
+                  setActiveToc(activeId);
+                }
+              },
+              { rootMargin: '-24px 0px -70% 0px', threshold: 0 },
+            );
+            headings.forEach((heading) => observer.observe(heading));
+          }
         }
       })();
     </script>

@@ -1,9 +1,30 @@
+---
+import NavIcon from '@/components/NavIcon.astro';
+
+interface Props {
+  variant?: 'icon' | 'sidebar';
+}
+
+const { variant = 'icon' } = Astro.props;
+---
+
 <button
-  class="icon-button theme-toggle"
+  class:list={['theme-toggle', variant === 'sidebar' ? 'sidebar-theme-toggle' : 'icon-button']}
   type="button"
   data-theme-toggle
   aria-label="切换主题"
   title="切换主题"
 >
-  <span class="theme-icon" aria-hidden="true">◐</span>
+  <span class:list={[variant === 'sidebar' ? 'nav-icon' : 'theme-icon']} aria-hidden="true">
+    <NavIcon name="moon" class="theme-icon-light" />
+    <NavIcon name="sun" class="theme-icon-dark" />
+  </span>
+  {
+    variant === 'sidebar' && (
+      <span class="sidebar-label">
+        <span class="theme-label-light">深色模式</span>
+        <span class="theme-label-dark">浅色模式</span>
+      </span>
+    )
+  }
 </button>

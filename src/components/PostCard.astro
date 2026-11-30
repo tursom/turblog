@@ -15,6 +15,6 @@ const { post } = Astro.props;
     <PostMeta post={post} />
     <h3><a href={postPath(post)}>{post.data.title}</a></h3>
     <p>{post.data.summary}</p>
+    <TagLinks tags={post.data.tags} />
   </div>
-  <TagLinks tags={post.data.tags} />
 </article>
