@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"path"
 	"strings"
+
+	"github.com/tursom/turblog/server/internal/catalog"
 )
 
 func bookPrivacyHeaders(header http.Header) {
@@ -47,6 +49,9 @@ func (s *server) privacyGuard(next http.Handler) http.Handler {
 }
 
 func canonicalBookPath(value string) string {
+	if _, ok := catalog.BookTocSlugFromPath(value); ok {
+		return value
+	}
 	value = strings.TrimSuffix(value, "/index.html")
 	return strings.TrimSuffix(value, "/") + "/"
 }
@@ -102,6 +107,17 @@ func (s *server) prepareBookContent(response http.ResponseWriter, request *http.
 				return request, false
 			}
 		default:
+			if slug, isToc := catalog.BookTocSlugFromPath(value); isToc {
+				if s.catalog == nil || !s.catalog.ContainsBook(slug) {
+					s.serveBookAccess(response, false)
+					return request, false
+				}
+				if _, private := s.privateBookSlugs[slug]; private && !s.hasBookPathAccess(request, "/books/"+slug+"/") {
+					s.serveBookAccess(response, false)
+					return request, false
+				}
+				break
+			}
 			if s.catalog == nil || !s.catalog.ContainsBookContentPath(value) ||
 				(s.isProtectedBookContent(value) && !s.hasBookPathAccess(request, value)) {
 				s.serveBookAccess(response, false)

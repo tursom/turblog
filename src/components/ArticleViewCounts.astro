@@ -1,11 +1,10 @@
-<script is:inline>
+<script>
   (() => {
     const apiBasePath = document.body.dataset.apiBasePath || '/api/v1';
     const counters = Array.from(document.querySelectorAll('[data-article-views]'));
     if (counters.length === 0) return;
 
-    /** @type {Map<string, Element[]>} */
-    const countersBySlug = new Map();
+    const countersBySlug = new Map<string, Element[]>();
     counters.forEach((counter) => {
       const slug = counter.getAttribute('data-article-views');
       if (!slug) return;

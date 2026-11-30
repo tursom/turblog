@@ -79,6 +79,12 @@ func TestLoadExtractsOnlyCanonicalArticleSlugs(t *testing.T) {
 	if slug, ok := catalog.BookSlugFromContentPath("/books/guns-germs-steel/chapter-01/"); !ok || slug != "guns-germs-steel" {
 		t.Fatalf("book chapter slug = %q, ok=%v", slug, ok)
 	}
+	if slug, ok := catalog.BookTocSlugFromPath("/books/guns-germs-steel/toc.json"); !ok || slug != "guns-germs-steel" {
+		t.Fatalf("book toc slug = %q, ok=%v", slug, ok)
+	}
+	if _, ok := catalog.BookTocSlugFromPath("/books/guns-germs-steel/toc.json/"); ok {
+		t.Fatal("BookTocSlugFromPath accepted trailing slash")
+	}
 	if !articles.ContainsBookContentPath("/books/guns-germs-steel/") || !articles.ContainsBookContentPath("/books/guns-germs-steel/chapter-01/") {
 		t.Fatal("catalog does not contain expected book content paths")
 	}

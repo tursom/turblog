@@ -1,38 +1,28 @@
 ---
-import { chapterPath, type Book, type BookChapter } from '@/lib/books';
+import { bookPath, buildBookTocData, chapterPath, type Book, type BookChapter } from '@/lib/books';
 
 interface Props {
   book: Book;
-  chapters: BookChapter[];
+  chapters?: BookChapter[];
   currentSlug?: string;
+  lazySrc?: string;
 }
 
-interface VolumeGroup {
-  title: string;
-  chapters: BookChapter[];
-}
-
-const { book, chapters, currentSlug } = Astro.props;
-
-const volumeGroups: VolumeGroup[] | null =
-  Boolean(book.data.volumeCount) &&
-  chapters.every((chapter) => chapter.data.volumeNumber && chapter.data.volumeTitle)
-    ? chapters.reduce<VolumeGroup[]>((groups, chapter) => {
-        const previous = groups.at(-1);
-        if (previous && previous.title === chapter.data.volumeTitle) {
-          previous.chapters.push(chapter);
-        } else {
-          groups.push({ title: chapter.data.volumeTitle!, chapters: [chapter] });
-        }
-        return groups;
-      }, [])
-    : null;
+const { book, chapters = [], currentSlug, lazySrc } = Astro.props;
+const tocData = lazySrc ? null : buildBookTocData(book, chapters);
 ---
 
-<nav class="book-toc" aria-label="图书目录" data-book-toc>
+<nav
+  class="book-toc"
+  aria-label="图书目录"
+  data-book-toc
+  data-book-toc-src={lazySrc}
+  data-book-toc-book={lazySrc ? book.data.slug : undefined}
+  data-book-toc-current={lazySrc ? currentSlug : undefined}
+>
   <div class="book-toc-header">
     <p class="toc-title">目录</p>
-    <span data-book-toc-count>{chapters.length} 项</span>
+    <span data-book-toc-count>{tocData ? `${tocData.count} 项` : '加载中'}</span>
   </div>
   <div class="book-toc-search" data-book-toc-controls hidden>
     <input
@@ -47,67 +37,85 @@ const volumeGroups: VolumeGroup[] | null =
     </button>
   </div>
   {
-    volumeGroups ? (
-      volumeGroups.map((group, index) => {
-        const containsCurrent = group.chapters.some((chapter) => chapter.data.slug === currentSlug);
-        return (
-          <details
-            class="book-toc-volume"
-            data-book-toc-volume
-            open={currentSlug ? containsCurrent : index === 0}
-          >
-            <summary>
-              <h3>{group.title}</h3>
-              <span>{group.chapters.length}</span>
-            </summary>
-            <ol>
-              {group.chapters.map((chapter) => (
-                <li class:list={{ active: chapter.data.slug === currentSlug }} data-book-toc-item>
-                  <a
-                    href={chapterPath(book, chapter)}
-                    aria-current={chapter.data.slug === currentSlug ? 'page' : undefined}
-                  >
-                    <span class="book-toc-number">
-                      {String(chapter.data.volumeUnitNumber ?? chapter.data.chapterNumber).padStart(
-                        2,
-                        '0',
-                      )}
-                    </span>
-                    <span>{chapter.data.title}</span>
-                  </a>
-                </li>
-              ))}
-            </ol>
-          </details>
-        );
-      })
-    ) : (
-      <ol>
-        {chapters.map((chapter) => (
-          <li class:list={{ active: chapter.data.slug === currentSlug }} data-book-toc-item>
-            <a
-              href={chapterPath(book, chapter)}
-              aria-current={chapter.data.slug === currentSlug ? 'page' : undefined}
+    tocData ? (
+      tocData.volumes ? (
+        tocData.volumes.map((group, index) => {
+          const containsCurrent = group.items.some((item) => item.s === currentSlug);
+          return (
+            <details
+              class="book-toc-volume"
+              data-book-toc-volume
+              open={currentSlug ? containsCurrent : index === 0}
             >
-              <span class="book-toc-number">
-                {String(chapter.data.chapterNumber).padStart(2, '0')}
-              </span>
-              <span>{chapter.data.title}</span>
-            </a>
-          </li>
-        ))}
-      </ol>
+              <summary>
+                <h3>{group.title}</h3>
+                <span>{group.items.length}</span>
+              </summary>
+              <ol>
+                {group.items.map((item) => (
+                  <li class:list={{ active: item.s === currentSlug }} data-book-toc-item>
+                    <a
+                      href={chapterPath(book, { data: { slug: item.s } })}
+                      aria-current={item.s === currentSlug ? 'page' : undefined}
+                    >
+                      <span class="book-toc-number">{item.n}</span>
+                      <span>{item.t}</span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          );
+        })
+      ) : (
+        <ol>
+          {(tocData.items ?? []).map((item) => (
+            <li class:list={{ active: item.s === currentSlug }} data-book-toc-item>
+              <a
+                href={chapterPath(book, { data: { slug: item.s } })}
+                aria-current={item.s === currentSlug ? 'page' : undefined}
+              >
+                <span class="book-toc-number">{item.n}</span>
+                <span>{item.t}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      )
+    ) : (
+      <div data-book-toc-list>
+        <p class="book-toc-fallback">
+          <a href={bookPath(book)}>查看完整目录</a>
+        </p>
+      </div>
     )
   }
   <p class="book-toc-empty" data-book-toc-empty hidden>没有匹配的章节。</p>
 </nav>
 
 <script>
+  interface TocItem {
+    n: string;
+    s: string;
+    t: string;
+  }
+
+  interface TocVolume {
+    title: string;
+    items: TocItem[];
+  }
+
+  interface TocPayload {
+    count: number;
+    volumes?: TocVolume[];
+    items?: TocItem[];
+  }
+
   function normalizeTocSearch(value: string): string {
     return value.normalize('NFKC').toLocaleLowerCase().trim();
   }
 
-  for (const toc of document.querySelectorAll<HTMLElement>('[data-book-toc]')) {
+  function bindTocFilter(toc: HTMLElement) {
     const controls = toc.querySelector<HTMLElement>('[data-book-toc-controls]');
     const search = toc.querySelector<HTMLInputElement>('[data-book-toc-search]');
     const clear = toc.querySelector<HTMLButtonElement>('[data-book-toc-clear]');
@@ -142,5 +150,92 @@ const volumeGroups: VolumeGroup[] | null =
       search.focus();
       applyFilter();
     });
+  }
+
+  function buildTocList(bookSlug: string, currentSlug: string, items: TocItem[]): HTMLOListElement {
+    const list = document.createElement('ol');
+    for (const item of items) {
+      const li = document.createElement('li');
+      li.dataset.bookTocItem = '';
+      const active = item.s === currentSlug;
+      if (active) li.classList.add('active');
+
+      const link = document.createElement('a');
+      link.href = `/books/${bookSlug}/${item.s}/`;
+      if (active) link.setAttribute('aria-current', 'page');
+
+      const num = document.createElement('span');
+      num.className = 'book-toc-number';
+      num.textContent = item.n;
+
+      const title = document.createElement('span');
+      title.textContent = item.t;
+
+      link.append(num, title);
+      li.append(link);
+      list.append(li);
+    }
+    return list;
+  }
+
+  async function hydrateLazyToc(toc: HTMLElement) {
+    const src = toc.dataset.bookTocSrc;
+    const bookSlug = toc.dataset.bookTocBook ?? '';
+    const currentSlug = toc.dataset.bookTocCurrent ?? '';
+    const container = toc.querySelector<HTMLElement>('[data-book-toc-list]');
+    const count = toc.querySelector<HTMLElement>('[data-book-toc-count]');
+    if (!src || !bookSlug || !container) return;
+
+    try {
+      const response = await fetch(src, { credentials: 'same-origin' });
+      if (!response.ok) {
+        if (response.status === 404) {
+          const notice = document.createElement('p');
+          notice.className = 'book-toc-empty';
+          notice.textContent = '当前仅分享本章节，完整目录不可访问。';
+          container.replaceChildren(notice);
+          if (count) count.textContent = '单章分享';
+        }
+        return;
+      }
+      const data = (await response.json()) as TocPayload;
+      const fragment = document.createDocumentFragment();
+
+      if (data.volumes) {
+        data.volumes.forEach((group, index) => {
+          const details = document.createElement('details');
+          details.className = 'book-toc-volume';
+          details.dataset.bookTocVolume = '';
+          const containsCurrent = group.items.some((item) => item.s === currentSlug);
+          if (currentSlug ? containsCurrent : index === 0) details.open = true;
+
+          const summary = document.createElement('summary');
+          const heading = document.createElement('h3');
+          heading.textContent = group.title;
+          const length = document.createElement('span');
+          length.textContent = String(group.items.length);
+          summary.append(heading, length);
+
+          details.append(summary, buildTocList(bookSlug, currentSlug, group.items));
+          fragment.append(details);
+        });
+      } else if (data.items) {
+        fragment.append(buildTocList(bookSlug, currentSlug, data.items));
+      }
+
+      container.replaceChildren(fragment);
+      if (count) count.textContent = `${data.count} 项`;
+      bindTocFilter(toc);
+    } catch {
+      // Keep fallback link to book index if offline/aborted.
+    }
+  }
+
+  for (const toc of document.querySelectorAll<HTMLElement>('[data-book-toc]')) {
+    if (toc.dataset.bookTocSrc) {
+      void hydrateLazyToc(toc);
+    } else {
+      bindTocFilter(toc);
+    }
   }
 </script>

@@ -16,6 +16,7 @@ var articlePathPattern = regexp.MustCompile(`^/posts/([a-z0-9]+(?:-[a-z0-9]+)*)/
 var bookSlugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 var bookDetailPathPattern = regexp.MustCompile(`^/books/([a-z0-9]+(?:-[a-z0-9]+)*)/$`)
 var bookChapterPathPattern = regexp.MustCompile(`^/books/([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)/$`)
+var bookTocPathPattern = regexp.MustCompile(`^/books/([a-z0-9]+(?:-[a-z0-9]+)*)/toc\.json$`)
 
 type sitemap struct {
 	URLs []struct {
@@ -136,6 +137,14 @@ func BookSlugFromContentPath(path string) (string, bool) {
 		return matches[1], true
 	}
 	return "", false
+}
+
+func BookTocSlugFromPath(path string) (string, bool) {
+	matches := bookTocPathPattern.FindStringSubmatch(path)
+	if len(matches) != 2 {
+		return "", false
+	}
+	return matches[1], true
 }
 
 func (c *Catalog) ContainsBookContentPath(path string) bool {

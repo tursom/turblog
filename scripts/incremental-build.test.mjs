@@ -103,9 +103,10 @@ test(
       'package.json',
       'pnpm-lock.yaml',
       'scripts/build-content-catalog.mjs',
+      'public/scripts/farm/code',
     ]) {
       await mkdir(dirname(join(root, path)), { recursive: true });
-      await cp(join(repoRoot, path), join(root, path));
+      await cp(join(repoRoot, path), join(root, path), { recursive: true });
     }
     await symlink(join(repoRoot, 'node_modules'), join(root, 'node_modules'), 'dir');
     // Never use the default node_modules/.astro through the shared dependency link.
@@ -333,17 +334,23 @@ export default {
       const log = await build('chapter ordering');
       for (const path of [bookPath, firstPath, secondPath]) {
         routeStatus(log, path, 'rendered');
-        const page = load(await text(path));
-        assert.deepEqual(
-          page('.book-toc')
-            .first()
-            .find('li a')
-            .toArray()
-            .map((node) => page(node).attr('href')),
-          ['/books/fixture-book/second/', '/books/fixture-book/first/'],
-        );
       }
+      const bookPage = load(await text(bookPath));
+      assert.deepEqual(
+        bookPage('.book-toc')
+          .first()
+          .find('li a')
+          .toArray()
+          .map((node) => bookPage(node).attr('href')),
+        ['/books/fixture-book/second/', '/books/fixture-book/first/'],
+      );
+      const tocJson = JSON.parse(await text('books/fixture-book/toc.json'));
+      assert.deepEqual(
+        tocJson.items.map((item) => item.s),
+        ['second', 'first'],
+      );
       const firstPage = load(await text(firstPath));
+      assert.equal(firstPage('[data-book-toc]').attr('data-book-toc-src'), '/books/fixture-book/toc.json');
       assert.equal(
         firstPage('.book-reader-nav a:not(.reader-nav-next)').attr('href'),
         '/books/fixture-book/second/',
@@ -352,6 +359,36 @@ export default {
       const secondPage = load(await text(secondPath));
       assert.equal(secondPage('.reader-nav-next').attr('href'), '/books/fixture-book/first/');
       assert.equal(secondPage('.book-reader-nav a:not(.reader-nav-next)').length, 0);
+    });
+
+    await t.test('appending a chapter keeps earlier chapters cached', async () => {
+      const thirdSource = 'src/content/books/fixture-book/chapters/third.md';
+      const thirdPath = 'books/fixture-book/third/index.html';
+      await output(
+        thirdSource,
+        markdown(
+          {
+            bookSlug: 'fixture-book',
+            chapterNumber: 3,
+            slug: 'third',
+            title: 'Third chapter sentinel',
+            sourcePath: 'https://example.test/source/3/',
+          },
+          'Third body.',
+        ),
+      );
+      const log = await build('append third chapter');
+      routeStatus(log, bookPath, 'rendered');
+      routeStatus(log, firstPath, 'rendered');
+      routeStatus(log, thirdPath, 'rendered');
+      routeStatus(log, secondPath, 'cached');
+      const tocJson = JSON.parse(await text('books/fixture-book/toc.json'));
+      assert.deepEqual(
+        tocJson.items.map((item) => item.s),
+        ['second', 'first', 'third'],
+      );
+      await rm(join(root, thirdSource));
+      await build('remove temporary third chapter');
     });
 
     await t.test('book metadata refreshes details and both chapter layouts', async () => {

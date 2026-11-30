@@ -4,7 +4,6 @@ import ArticleViewCounts from '@/components/ArticleViewCounts.astro';
 import MobileMenu from '@/components/MobileMenu.astro';
 import ThemeToggle from '@/components/ThemeToggle.astro';
 import '@/styles/global.css';
-import footnotePreviewScript from '@/lib/footnote-preview.js?raw';
 import type { ImageMetadata } from 'astro';
 
 interface Props {
@@ -98,12 +97,13 @@ const apiBasePath = (import.meta.env.PUBLIC_API_BASE_PATH || '/api/v1').replace(
     >
       <div class="footnote-preview-content" data-footnote-preview-content></div>
     </aside>
-    <script is:inline set:html={footnotePreviewScript} />
-    <script is:inline>
+    <script>
+      import '@/lib/footnote-preview.js';
+
       (() => {
         const root = document.documentElement;
         /** @param {'light' | 'dark'} theme */
-        const syncMermaidTheme = (theme) => {
+        const syncMermaidTheme = (theme: 'light' | 'dark') => {
           document.querySelectorAll('.prose picture').forEach((picture) => {
             const image = picture.querySelector('img');
             const darkSource = picture.querySelector(
@@ -118,7 +118,7 @@ const apiBasePath = (import.meta.env.PUBLIC_API_BASE_PATH || '/api/v1').replace(
           });
         };
         /** @param {'light' | 'dark'} theme @param {boolean} persist */
-        const setTheme = (theme, persist) => {
+        const setTheme = (theme: 'light' | 'dark', persist: boolean) => {
           root.dataset.theme = theme;
           document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
             button.setAttribute(
@@ -135,7 +135,7 @@ const apiBasePath = (import.meta.env.PUBLIC_API_BASE_PATH || '/api/v1').replace(
           }
         };
         /** @param {boolean} collapsed */
-        const setSidebar = (collapsed) => {
+        const setSidebar = (collapsed: boolean) => {
           root.dataset.sidebar = collapsed ? 'collapsed' : 'expanded';
           document.querySelectorAll('[data-sidebar-toggle]').forEach((button) => {
             button.setAttribute('aria-expanded', String(!collapsed));
@@ -165,8 +165,7 @@ const apiBasePath = (import.meta.env.PUBLIC_API_BASE_PATH || '/api/v1').replace(
           const copyButton = event.target.closest('[data-copy-code]');
           if (copyButton) {
             const code = copyButton.closest('pre')?.querySelector('code')?.textContent || '';
-            /** @param {string} text */
-            const copyText = async (text) => {
+            const copyText = async (text: string) => {
               if (navigator.clipboard?.writeText) {
                 await navigator.clipboard.writeText(text);
                 return;
@@ -180,9 +179,10 @@ const apiBasePath = (import.meta.env.PUBLIC_API_BASE_PATH || '/api/v1').replace(
               textarea.select();
               let copied = false;
               try {
-                /** @type {any} */
-                const legacyDocument = document;
-                copied = legacyDocument.execCommand('copy');
+                const legacyExec = (
+                  document as unknown as Record<string, ((cmd: string) => boolean) | undefined>
+                )['execCommand'];
+                copied = legacyExec ? legacyExec.call(document, 'copy') : false;
               } finally {
                 textarea.remove();
               }
@@ -216,6 +216,19 @@ const apiBasePath = (import.meta.env.PUBLIC_API_BASE_PATH || '/api/v1').replace(
             '<button class="copy-code" type="button" data-copy-code>复制</button>',
           );
         });
+        const mermaidNodes = document.querySelectorAll('.prose pre.mermaid');
+        if (mermaidNodes.length) {
+          const mermaidUrl = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+          import(/* @vite-ignore */ mermaidUrl)
+            .then(({ default: mermaid }) => {
+              mermaid.initialize({
+                startOnLoad: false,
+                theme: root.dataset.theme === 'dark' ? 'dark' : 'default',
+              });
+              return mermaid.run({ nodes: Array.from(mermaidNodes) });
+            })
+            .catch(() => {});
+        }
       })();
     </script>
     <ArticleViewCounts />

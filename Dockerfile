@@ -3,14 +3,13 @@
 FROM node:22-bookworm-slim AS build
 
 ENV ASTRO_TELEMETRY_DISABLED=1
-ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 RUN corepack enable
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
-RUN pnpm exec playwright install --with-deps --only-shell chromium
+RUN --mount=type=cache,id=turblog-pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
 
 COPY src/ ./src/
 COPY public/ ./public/
@@ -22,7 +21,7 @@ ENV PUBLIC_SITE_URL=${PUBLIC_SITE_URL}
 ENV PUBLIC_API_BASE_PATH=${PUBLIC_API_BASE_PATH}
 # Production content, assets and incremental output live here; .astro is regenerated.
 RUN --mount=type=cache,id=turblog-astro,target=/app/node_modules/.astro,sharing=locked \
-    pnpm build
+    pnpm exec astro build
 
 FROM golang:1.25-alpine AS server-build
 

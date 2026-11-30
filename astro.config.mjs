@@ -4,7 +4,7 @@ import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
 import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
-import rehypeMermaid from 'rehype-mermaid';
+import rehypeCachedMermaid from './src/lib/rehype-cached-mermaid.mjs';
 import rehypeLegacyFootnoteAnchors from './src/lib/rehype-legacy-footnote-anchors.mjs';
 import tlaplusLanguages from './src/lib/tlaplus.mjs';
 
@@ -44,6 +44,14 @@ export default defineConfig({
       hooks: {
         'astro:config:done': ({ config }) => {
           catalogCacheDir = fileURLToPath(config.cacheDir);
+          // Shiki mutates shikiConfig.langAlias in-place when highlighting code blocks,
+          // which changes Astro's incrementalBuild configHash on builds with no markdown edits.
+          const initialLangAlias = { ...(config.markdown.shikiConfig.langAlias ?? {}) };
+          Object.defineProperty(config.markdown.shikiConfig, 'langAlias', {
+            enumerable: true,
+            configurable: true,
+            get: () => ({ ...initialLangAlias }),
+          });
         },
         'astro:build:done': async ({ dir, logger }) => {
           const metrics = await buildContentCatalog(fileURLToPath(dir), {
@@ -79,7 +87,7 @@ export default defineConfig({
       rehypePlugins: [
         rehypeLegacyFootnoteAnchors,
         [
-          rehypeMermaid,
+          rehypeCachedMermaid,
           {
             strategy: 'img-svg',
             dark: true,

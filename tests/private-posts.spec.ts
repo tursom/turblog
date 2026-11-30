@@ -139,22 +139,25 @@ test('public artifacts, RSS and sitemap contain no private post metadata', async
   expect(textPaths).toContain('archive/index.html');
   expect(textPaths).toContain('tags/index.html');
 
-  for (const path of textPaths) {
-    const content = await readFile(resolve(distDirectory, path), 'utf8');
-    for (const post of privatePosts) {
-      for (const value of [post.slug, post.title, post.summary]) {
-        expect(content, `${path} exposes private metadata`).not.toContain(value);
-        expect(content, `${path} exposes encoded private metadata`).not.toContain(
-          encodeURIComponent(value),
-        );
+  const forbiddenValues = privatePosts.flatMap((post) =>
+    [post.slug, post.title, post.summary].flatMap((value) => [value, encodeURIComponent(value)]),
+  );
+
+  await Promise.all(
+    textPaths.map(async (path) => {
+      const content = await readFile(resolve(distDirectory, path), 'utf8');
+      for (const value of forbiddenValues) {
+        if (content.includes(value)) {
+          expect(content, `${path} exposes private metadata`).not.toContain(value);
+        }
       }
-    }
-    if (path.startsWith('sitemap') || path === 'rss.xml') {
-      expect(content).not.toContain('/_owner/');
-      expect(content).not.toContain('/_internal/');
-      expect(content).not.toContain('post-access-manifest.json');
-    }
-  }
+      if (path.startsWith('sitemap') || path === 'rss.xml') {
+        expect(content).not.toContain('/_owner/');
+        expect(content).not.toContain('/_internal/');
+        expect(content).not.toContain('post-access-manifest.json');
+      }
+    }),
+  );
 });
 
 for (const owner of [false, true]) {

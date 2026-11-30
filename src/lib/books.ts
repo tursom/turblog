@@ -72,7 +72,10 @@ export function bookPath(book: Pick<Book, 'data'>): string {
   return `/books/${book.data.slug}/`;
 }
 
-export function chapterPath(book: Pick<Book, 'data'>, chapter: Pick<BookChapter, 'data'>): string {
+export function chapterPath(
+  book: { data: Pick<Book['data'], 'slug'> },
+  chapter: { data: Pick<BookChapter['data'], 'slug'> },
+): string {
   return `/books/${book.data.slug}/${chapter.data.slug}/`;
 }
 
@@ -86,4 +89,55 @@ export function parallelChapterPath(
 ): string | null {
   if (!book.data.alternateEditionSlug || !chapter.data.parallelSlug) return null;
   return `/books/${book.data.alternateEditionSlug}/${chapter.data.parallelSlug}/`;
+}
+
+export interface BookTocItem {
+  n: string;
+  s: string;
+  t: string;
+}
+
+export interface BookTocVolume {
+  title: string;
+  items: BookTocItem[];
+}
+
+export interface BookTocData {
+  count: number;
+  volumes?: BookTocVolume[];
+  items?: BookTocItem[];
+}
+
+export function buildBookTocData(book: Book, chapters: BookChapter[]): BookTocData {
+  const hasVolumeGroups =
+    Boolean(book.data.volumeCount) &&
+    chapters.every((chapter) => chapter.data.volumeNumber && chapter.data.volumeTitle);
+
+  if (hasVolumeGroups) {
+    const volumes: BookTocVolume[] = [];
+    for (const chapter of chapters) {
+      const title = chapter.data.volumeTitle!;
+      const item: BookTocItem = {
+        n: String(chapter.data.volumeUnitNumber ?? chapter.data.chapterNumber).padStart(2, '0'),
+        s: chapter.data.slug,
+        t: chapter.data.title,
+      };
+      const previous = volumes.at(-1);
+      if (previous && previous.title === title) {
+        previous.items.push(item);
+      } else {
+        volumes.push({ title, items: [item] });
+      }
+    }
+    return { count: chapters.length, volumes };
+  }
+
+  return {
+    count: chapters.length,
+    items: chapters.map((chapter) => ({
+      n: String(chapter.data.chapterNumber).padStart(2, '0'),
+      s: chapter.data.slug,
+      t: chapter.data.title,
+    })),
+  };
 }

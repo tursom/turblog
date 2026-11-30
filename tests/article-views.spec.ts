@@ -43,8 +43,7 @@ async function serveBuiltSite(page: Page, mode: MetricsMode = 'success') {
       return;
     }
     try {
-      const body = await readFile(filePath);
-      await route.fulfill({ status: 200, body });
+      await route.fulfill({ path: filePath });
     } catch {
       await route.fulfill({ status: 404 });
     }
@@ -71,6 +70,7 @@ for (const path of ['/', '/archive/', '/tags/go/', '/posts/go-atomic-generics/']
 test('unknown articles keep the unavailable fallback', async ({ page }) => {
   const requests = await serveBuiltSite(page, 'unknown');
   await page.goto(`${baseUrl}/archive/`);
+  await expect.poll(() => requests.length).toBe(1);
 
   const unknownCounter = page.locator(`[data-article-views="${requests[0][0]}"]`);
   await expect(unknownCounter).toHaveAttribute('data-state', 'error');

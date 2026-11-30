@@ -17,7 +17,29 @@ permissions:
   packages: write
 
 jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run Astro typecheck
+        run: pnpm check
+
   publish:
+    needs: typecheck
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -46,9 +68,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/turblog-astro-cache
-          key: ${{ runner.os }}-${{ runner.arch }}-astro-v1-${{ hashFiles('Dockerfile', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'astro.config.mjs', 'src/content.config.ts', 'src/lib/rehype-*.mjs') }}-${{ hashFiles('src/**', 'public/**', 'tsconfig.json', 'scripts/build-content-catalog.mjs') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-astro-v2-${{ hashFiles('Dockerfile', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'astro.config.mjs', 'src/content.config.ts', 'src/lib/rehype-*.mjs') }}-${{ hashFiles('src/**', 'tsconfig.json', 'scripts/build-content-catalog.mjs') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-astro-v1-${{ hashFiles('Dockerfile', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'astro.config.mjs', 'src/content.config.ts', 'src/lib/rehype-*.mjs') }}-
+            ${{ runner.os }}-${{ runner.arch }}-astro-v2-${{ hashFiles('Dockerfile', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'astro.config.mjs', 'src/content.config.ts', 'src/lib/rehype-*.mjs') }}-
 
       - name: Restore Astro cache mount
         uses: reproducible-containers/buildkit-cache-dance@v3

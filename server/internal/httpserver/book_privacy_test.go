@@ -419,3 +419,43 @@ func TestPrivateContentFailsClosedWithoutPasswordOrUpstream(t *testing.T) {
 		t.Fatalf("login requires content upstream: %d", login.Code)
 	}
 }
+
+func TestBookTocPrivacyAndPublicAccess(t *testing.T) {
+	t.Parallel()
+	handler, _ := privacyBackend(t)
+
+	// Public book toc.json is readable anonymously.
+	w := privacyRequest(handler, http.MethodGet, "/books/public-book/toc.json", "")
+	if w.Code != http.StatusOK || w.Body.String() != "/books/public-book/toc.json" {
+		t.Fatalf("public book toc = %d %q", w.Code, w.Body.String())
+	}
+
+	// Unknown book toc.json fails closed.
+	w = privacyRequest(handler, http.MethodGet, "/books/missing-book/toc.json", "")
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("missing book toc = %d", w.Code)
+	}
+
+	// Private book toc.json rejects anonymous and single-chapter share cookies.
+	w = privacyRequest(handler, http.MethodGet, privateBookPath+"toc.json", "")
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("anonymous private book toc = %d", w.Code)
+	}
+	w = privacyRequest(handler, http.MethodGet, privateBookPath+"toc.json", "",
+		&http.Cookie{Name: testBookAccessCookieName, Value: shareToken(privateChapterPath)})
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("chapter share private book toc = %d", w.Code)
+	}
+
+	// Whole-book share and owner cookie allow private book toc.json with noindex headers.
+	for _, cookie := range []*http.Cookie{
+		{Name: testBookAccessCookieName, Value: shareToken(privateBookPath)},
+		{Name: "turblog_book_owner", Value: ownerToken},
+	} {
+		w = privacyRequest(handler, http.MethodGet, privateBookPath+"toc.json", "", cookie)
+		if w.Code != http.StatusOK || w.Body.String() != privateBookPath+"toc.json" {
+			t.Fatalf("authorized private book toc = %d %q", w.Code, w.Body.String())
+		}
+		assertBookHeaders(t, w, true)
+	}
+}

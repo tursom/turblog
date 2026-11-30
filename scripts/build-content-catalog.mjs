@@ -256,28 +256,42 @@ async function collectPrivateAssets(directory, files, privatePosts, site, cache,
   const ownerContext = [...privatePosts].sort();
   const htmlFiles = files.filter((file) => file.endsWith('.html'));
   metrics.htmlFiles = htmlFiles.length;
-  for (const file of htmlFiles) {
-    const page = `/${file.replace(/index\.html$/, '')}`;
-    const slug = /^\/posts\/([^/]+)\/index\.html$/.exec(`/${file}`)?.[1];
-    const privateSlug = slug && privatePosts.has(slug) ? slug : null;
-    const ownerPage = page.startsWith('/_owner/');
-    const source = await readFile(join(directory, file), 'utf8');
-    const key = cache
-      ? createHash('sha256')
-          .update(JSON.stringify([page, site.origin, privateSlug, ownerPage ? ownerContext : null]))
-          .update('\0')
-          .update(source)
-          .digest('hex')
-      : '';
-    const previous = cache?.pages[file];
-    let references;
-    if (reusable(previous, key)) {
-      references = previous.references;
-      metrics.reusedPages++;
-    } else {
-      references = parseAssetReferences(source, page, privateSlug, ownerPage, privatePosts, site);
-      metrics.parsedPages++;
-    }
+  const concurrency = 32;
+  /** @type {Array<{file: string, page: string, privateSlug: string | null, ownerPage: boolean, key: string, references: AssetReference[]}>} */
+  const scanned = [];
+  for (let start = 0; start < htmlFiles.length; start += concurrency) {
+    const batch = htmlFiles.slice(start, start + concurrency);
+    const batchResults = await Promise.all(
+      batch.map(async (file) => {
+        const page = `/${file.replace(/index\.html$/, '')}`;
+        const slug = /^\/posts\/([^/]+)\/index\.html$/.exec(`/${file}`)?.[1];
+        const privateSlug = slug && privatePosts.has(slug) ? slug : null;
+        const ownerPage = page.startsWith('/_owner/');
+        const source = await readFile(join(directory, file), 'utf8');
+        const key = cache
+          ? createHash('sha256')
+              .update(
+                JSON.stringify([page, site.origin, privateSlug, ownerPage ? ownerContext : null]),
+              )
+              .update('\0')
+              .update(source)
+              .digest('hex')
+          : '';
+        const previous = cache?.pages[file];
+        let references;
+        if (reusable(previous, key)) {
+          references = previous.references;
+          metrics.reusedPages++;
+        } else {
+          references = parseAssetReferences(source, page, privateSlug, ownerPage, privatePosts, site);
+          metrics.parsedPages++;
+        }
+        return { file, page, privateSlug, ownerPage, key, references };
+      }),
+    );
+    scanned.push(...batchResults);
+  }
+  for (const { file, page, privateSlug, ownerPage, key, references } of scanned) {
     if (cache)
       cache.nextPages[file] = { key, checksum: digest(JSON.stringify(references)), references };
     // Re-evaluate existence, sharing and ownership against this build, even on cache hits.

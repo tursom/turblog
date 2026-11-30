@@ -251,6 +251,9 @@ func (s *server) recordArticleView(upstreamResponse *http.Response) error {
 		upstreamResponse.ContentLength = page.ContentLength
 	}
 	private := s.isProtectedBookContent(canonicalPath) || canonicalPath == "/books/_owner/" || routing.private
+	if slug, isToc := catalog.BookTocSlugFromPath(canonicalPath); isToc {
+		_, private = s.privateBookSlugs[slug]
+	}
 	if strings.HasPrefix(request.URL.Path, "/images/books/") {
 		slug := strings.Split(strings.TrimPrefix(request.URL.Path, "/images/books/"), "/")[0]
 		_, private = s.privateBookSlugs[slug]

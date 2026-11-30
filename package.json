@@ -27,6 +27,7 @@
     "test:code-contrast": "pnpm build && playwright test tests/code-block-contrast.spec.ts",
     "test:syntax-highlight": "node --test scripts/syntax-highlight.test.mjs",
     "test:markdown": "node --test scripts/markdown-emphasis.test.mjs",
+    "optimize:images": "node scripts/optimize-images.mjs",
     "format": "prettier --write ."
   },
   "dependencies": {

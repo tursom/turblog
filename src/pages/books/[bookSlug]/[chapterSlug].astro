@@ -14,7 +14,7 @@ import {
   type BookChapter,
 } from '@/lib/books';
 import { readingMinutes } from '@/lib/posts';
-import { bookCacheKey, pageCacheKey } from '@/lib/build-cache.mjs';
+import { pageCacheKey } from '@/lib/build-cache.mjs';
 
 export async function getStaticPaths() {
   const books = await getCollection('books');
@@ -22,18 +22,34 @@ export async function getStaticPaths() {
     await Promise.all(
       books.map(async (book) => {
         const bookChapters = await getBookChapters(book.data.slug);
-        const bookKey = bookCacheKey(book, bookChapters);
-        return bookChapters.map((chapter, index) => ({
-          cacheKey: pageCacheKey(bookKey, chapter.data, chapter.body),
-          params: { bookSlug: book.data.slug, chapterSlug: chapter.data.slug },
-          props: {
-            book,
-            chapters: bookChapters,
-            chapter,
-            previous: bookChapters[index - 1],
-            next: bookChapters[index + 1],
-          },
-        }));
+        // Omit collection-wide chapterCount/volumeCount so adding a chapter only
+        // invalidates the new chapter, its predecessor (next link), and index/toc.json.
+        const {
+          chapterCount: _chapterCount,
+          volumeCount: _volumeCount,
+          ...chapterBookData
+        } = book.data;
+        const bookKey = pageCacheKey(chapterBookData);
+        return bookChapters.map((chapter, index) => {
+          const previous = bookChapters[index - 1];
+          const next = bookChapters[index + 1];
+          return {
+            cacheKey: pageCacheKey(
+              bookKey,
+              chapter.data,
+              chapter.body,
+              previous?.data ?? null,
+              next?.data ?? null,
+            ),
+            params: { bookSlug: book.data.slug, chapterSlug: chapter.data.slug },
+            props: {
+              book,
+              chapter,
+              previous,
+              next,
+            },
+          };
+        });
       }),
     )
   ).flat();
@@ -41,13 +57,12 @@ export async function getStaticPaths() {
 
 interface Props {
   book: Book;
-  chapters: BookChapter[];
   chapter: BookChapter;
   previous?: BookChapter;
   next?: BookChapter;
 }
 
-const { book, chapters, chapter, previous, next } = Astro.props;
+const { book, chapter, previous, next } = Astro.props;
 const { Content, headings } = await render(chapter);
 const readingTime = readingMinutes(chapter.body ?? '');
 const titleFootnote = chapter.data.titleFootnote;
@@ -126,9 +141,9 @@ const pageTitle = `${chapter.data.title} · ${book.data.title}`;
         }
         {book.data.private && <BookShareButton label="复制本章分享链接" />}
       </header>
-      <details class="mobile-toc">
+      <details class="mobile-toc" data-mobile-toc>
         <summary>本书目录</summary>
-        <BookToc book={book} chapters={chapters} currentSlug={chapter.data.slug} />
+        <div data-mobile-toc-slot></div>
         {headings.length > 0 && <TableOfContents headings={headings} />}
       </details>
       <div class="prose"><Content /></div>
@@ -139,8 +154,12 @@ const pageTitle = `${chapter.data.title} · ${book.data.title}`;
         </a>，转载范围见<a href={bookPath(book)}>图书页说明</a>。
       </p>
     </article>
-    <aside class="article-aside">
-      <BookToc book={book} chapters={chapters} currentSlug={chapter.data.slug} />
+    <aside class="article-aside" data-book-aside>
+      <BookToc
+        book={book}
+        currentSlug={chapter.data.slug}
+        lazySrc={`/books/${book.data.slug}/toc.json`}
+      />
       {headings.length > 0 && <TableOfContents headings={headings} />}
     </aside>
   </div>
@@ -173,6 +192,22 @@ const pageTitle = `${chapter.data.title} · ${book.data.title}`;
           ),
         );
       } catch {}
+    }
+
+    const bookToc = document.querySelector<HTMLElement>('[data-book-toc]');
+    const mobileSlot = document.querySelector<HTMLElement>('[data-mobile-toc-slot]');
+    const desktopAside = document.querySelector<HTMLElement>('[data-book-aside]');
+    if (bookToc && mobileSlot && desktopAside) {
+      const mobileQuery = matchMedia('(max-width: 1020px)');
+      const placeBookToc = () => {
+        if (mobileQuery.matches) {
+          if (bookToc.parentElement !== mobileSlot) mobileSlot.append(bookToc);
+        } else if (bookToc.parentElement !== desktopAside) {
+          desktopAside.prepend(bookToc);
+        }
+      };
+      placeBookToc();
+      mobileQuery.addEventListener('change', placeBookToc);
     }
   </script>
 </SiteLayout>

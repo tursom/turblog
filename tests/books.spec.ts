@@ -58,7 +58,7 @@ async function serveBuiltSite(page: Page, owner = false) {
       return;
     }
     try {
-      await route.fulfill({ status: 200, body: await readFile(filePath) });
+      await route.fulfill({ path: filePath });
     } catch {
       await route.fulfill({ status: 404 });
     }
@@ -900,7 +900,7 @@ test('book chapter has toc navigation and its own metric', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText('第一章 走上起跑线');
   await expect(page.locator('[data-book-chapter-views]')).toHaveAttribute('data-state', 'ready');
   await expect(page.locator('[data-book-chapter-views]')).toHaveText('3 次访问');
-  await expect(page.locator('a[href="/books/guns-germs-steel/chapter-02/"]')).toHaveCount(3);
+  await expect(page.locator('a[href="/books/guns-germs-steel/chapter-02/"]')).toHaveCount(2);
   expect(requests).toEqual([
     {
       metric: 'book_chapter_unique_views',
