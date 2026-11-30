@@ -3,6 +3,7 @@ import { buildContentCatalog } from './scripts/build-content-catalog.mjs';
 import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
+import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
 import rehypeMermaid from 'rehype-mermaid';
 import rehypeLegacyFootnoteAnchors from './src/lib/rehype-legacy-footnote-anchors.mjs';
 import tlaplusLanguages from './src/lib/tlaplus.mjs';
@@ -74,6 +75,7 @@ export default defineConfig({
       wrap: true,
     },
     processor: unified({
+      remarkPlugins: [remarkCjkFriendly],
       rehypePlugins: [
         rehypeLegacyFootnoteAnchors,
         [
