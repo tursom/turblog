@@ -1,6 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { bookChaptersLoader, booksLoader } from './lib/book-loaders';
 
 const posts = defineCollection({
   loader: glob({ pattern: '**/*.md', base: './src/content/posts' }),
@@ -20,7 +21,7 @@ const posts = defineCollection({
 });
 
 const books = defineCollection({
-  loader: glob({ pattern: '*/book.md', base: './src/content/books' }),
+  loader: booksLoader(),
   schema: z.object({
     slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
     private: z.boolean().default(false),
@@ -53,11 +54,7 @@ const books = defineCollection({
 });
 
 const bookChapters = defineCollection({
-  loader: glob({
-    pattern: '*/chapters/*.md',
-    base: './src/content/books',
-    generateId: ({ data }) => `${data.bookSlug}/${data.slug}`,
-  }),
+  loader: bookChaptersLoader(),
   schema: z.object({
     bookSlug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
     chapterNumber: z.number().int().positive(),
